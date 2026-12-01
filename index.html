@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Tree · Painel de Dados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+:root{
+  --plum:#5C3D67; --plum-d:#3B2245; --plum-l:#F4EEF7;
+  --teal:#44A394; --green:#81C06B; --red:#E31832;
+  --text:#494949; --muted:#7A7280; --line:#ECE6F0;
+  --bg:#F8F5FA; --card:#FFFFFF;
+  --beer:#D68A12; --spirit:#16A08C; --wine:#8A4FB0; --total:#4F9A3A;
+  --r:22px; --shadow:0 10px 30px -12px rgba(92,61,103,.22), 0 2px 6px rgba(92,61,103,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Sora',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);background:var(--bg);min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button,input{font-family:inherit}
+/* ---------- decorative blobs ---------- */
+.blobs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.35;animation:float 18s ease-in-out infinite}
+.blob.b1{width:420px;height:420px;background:#E3D4EC;top:120px;left:-120px}
+.blob.b2{width:360px;height:360px;background:#CDEBE4;top:520px;right:-100px;animation-delay:-6s}
+.blob.b3{width:300px;height:300px;background:#E2F1D9;bottom:-80px;left:35%;animation-delay:-12s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,-40px) scale(1.08)}}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:linear-gradient(120deg,var(--plum) 0%,#6E4A7C 60%,#5C3D67 100%);color:#fff;box-shadow:0 6px 24px -10px rgba(59,34,69,.6)}
+.bar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:24px;padding:12px 24px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;flex-shrink:0}
+.brand svg{width:44px;height:44px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.2))}
+.brand .t1{font-weight:800;font-size:19px;letter-spacing:-.3px;line-height:1}
+.brand .t2{font-weight:400;font-size:11px;opacity:.8;letter-spacing:1.4px;text-transform:uppercase;margin-top:4px}
+nav.tabs{display:flex;gap:6px;background:rgba(255,255,255,.1);padding:5px;border-radius:999px;margin:0 auto}
+.tab{border:0;background:transparent;color:rgba(255,255,255,.85);font-weight:600;font-size:14px;padding:10px 20px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .25s}
+.tab:hover{color:#fff;background:rgba(255,255,255,.1)}
+.tab.active{background:#fff;color:var(--plum);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tab .ico{font-size:16px}
+.lang{display:flex;background:rgba(255,255,255,.12);border-radius:999px;padding:4px;flex-shrink:0}
+.lang button{border:0;background:transparent;color:#fff;font-weight:700;font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer;opacity:.75;transition:.2s}
+.lang button.on{background:var(--green);opacity:1;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* ---------- layout ---------- */
+main{position:relative;z-index:1;flex:1;width:100%;max-width:1320px;margin:0 auto;padding:28px 24px 40px}
+.panel{display:none;animation:fadeUp .5s ease both}
+.panel.show{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.hero h1{margin:0;font-size:30px;font-weight:800;color:var(--plum);letter-spacing:-.6px}
+.hero h1 span{color:var(--teal)}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:14px;max-width:720px;line-height:1.55}
+.pill-src{font-size:12px;color:var(--plum);background:#fff;border:1px solid var(--line);padding:8px 14px;border-radius:999px;white-space:nowrap}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:20px 22px;border:1px solid rgba(92,61,103,.06)}
+.card h3{margin:0;font-size:16px;font-weight:700;color:var(--plum);display:flex;align-items:center;gap:8px}
+.card .sub{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+.grid{display:grid;gap:18px}
+.kpis{grid-template-columns:repeat(4,1fr);margin-bottom:18px}
+.kpi{position:relative;overflow:hidden;padding:18px 20px}
+.kpi .lbl{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.kpi .val{font-size:28px;font-weight:800;color:var(--plum);margin-top:8px;letter-spacing:-.5px;line-height:1.1}
+.kpi .val small{font-size:14px;font-weight:600;color:var(--muted);margin-left:4px}
+.kpi .foot{font-size:12px;color:var(--muted);margin-top:6px}
+.kpi::after{content:"";position:absolute;right:-26px;top:-26px;width:90px;height:90px;border-radius:50%;background:var(--accent,var(--plum-l));opacity:.18;transition:background .6s}
+.kpi .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.filters .lbl{font-size:13px;font-weight:600;color:var(--plum);margin-right:4px}
+.chip{border:2px solid var(--line);background:#fff;color:var(--text);font-weight:600;font-size:13px;padding:9px 16px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s}
+.chip:hover{border-color:#D7C9DF;transform:translateY(-1px)}
+.chip .sw{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.chip.on{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 6px 16px -6px var(--c)}
+.chip.on .sw{background:#fff}
+
+.row-map{grid-template-columns:2.1fr 1fr;margin-bottom:18px}
+.map-wrap{position:relative}
+.mapctl{position:absolute;right:4px;top:8px;display:flex;flex-direction:column;gap:6px}
+.mapctl button{width:34px;height:34px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--plum);font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 4px 10px -6px rgba(92,61,103,.5);transition:.15s}
+.mapctl button:hover{background:var(--plum);color:#fff;border-color:var(--plum)}
+#map{height:500px}
+#top10{height:452px}
+.row-corr{grid-template-columns:1fr 1.45fr;margin-bottom:18px}
+#heat{height:380px}
+#scatter{height:390px}
+.insight{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--plum-l);font-size:13px;line-height:1.55;color:var(--plum-d)}
+.insight b{color:var(--plum)}
+.rbadge{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:#fff;background:var(--plum);padding:3px 10px;border-radius:999px;font-size:12px;margin:4px 6px 0 0}
+.head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.mini-chips{display:flex;gap:6px;flex-wrap:wrap}
+.mini-chips .chip{padding:6px 12px;font-size:12px}
+
+/* table */
+details.tbl{margin-top:4px}
+details.tbl summary{cursor:pointer;font-weight:700;color:var(--plum);list-style:none;display:flex;align-items:center;gap:8px}
+details.tbl summary::-webkit-details-marker{display:none}
+details.tbl summary::before{content:"▸";transition:.2s}
+details[open].tbl summary::before{transform:rotate(90deg)}
+.tbl-tools{display:flex;justify-content:space-between;gap:10px;margin:14px 0 10px}
+.tbl-tools input{border:2px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13px;width:260px;outline:none}
+.tbl-tools input:focus{border-color:var(--teal)}
+.tbl-wrap{max-height:420px;overflow:auto;border-radius:14px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--plum);color:#fff;text-align:left;padding:10px 12px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
+th.num,td.num{text-align:right}
+td{padding:8px 12px;border-bottom:1px solid var(--line)}
+tr:nth-child(even) td{background:#FBF9FC}
+tr:hover td{background:#F1F8F6}
+
+/* ---------- IBGE ---------- */
+.search-card{padding:26px 26px 20px;position:relative;overflow:hidden}
+.search-card::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 200px at 0% 0%,rgba(129,192,107,.14),transparent 60%),radial-gradient(500px 220px at 100% 100%,rgba(92,61,103,.10),transparent 60%);pointer-events:none}
+.search-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:relative}
+.sbox{flex:1;min-width:260px;position:relative}
+.sbox input{width:100%;font-size:22px;font-weight:700;color:var(--plum);padding:16px 60px 16px 56px;border-radius:18px;border:3px solid var(--line);outline:none;background:#fff;transition:border-color .2s, box-shadow .2s;text-transform:uppercase;letter-spacing:.5px}
+.sbox input::placeholder{text-transform:none;font-weight:500;color:#B5ADBA;letter-spacing:0}
+.sbox input:focus{border-color:var(--teal);box-shadow:0 0 0 6px rgba(68,163,148,.12)}
+.sbox .mag{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.6}
+.sbox .spin{position:absolute;right:20px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);animation:spin .8s linear infinite;opacity:0;transition:opacity .2s}
+.sbox.loading .spin{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn{border:0;background:var(--green);color:#fff;font-weight:700;font-size:14px;padding:16px 20px;border-radius:16px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;box-shadow:0 8px 20px -8px rgba(79,154,58,.7);transition:transform .15s, box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 24px -8px rgba(79,154,58,.8)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.ghost{background:#fff;color:var(--plum);border:2px solid var(--line);box-shadow:none}
+.seg{display:inline-flex;background:var(--plum-l);border-radius:999px;padding:4px}
+.seg button{border:0;background:transparent;color:var(--plum);font-weight:600;font-size:13px;padding:8px 14px;border-radius:999px;cursor:pointer;transition:.2s}
+.seg button.on{background:var(--plum);color:#fff;box-shadow:0 4px 10px -4px var(--plum)}
+.under{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px;align-items:center;position:relative}
+.sugs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
+.sug{border:1px dashed #D3C6DA;background:#fff;color:var(--plum);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;transition:.2s}
+.sug:hover{background:var(--plum);color:#fff;border-style:solid}
+.pins{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;min-height:8px;position:relative}
+.pin{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--c);color:var(--plum-d);font-weight:700;padding:6px 8px 6px 12px;border-radius:999px;font-size:13px;animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+.pin .sw{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.pin button{border:0;background:var(--plum-l);color:var(--plum);width:22px;height:22px;border-radius:50%;cursor:pointer;font-weight:800;line-height:1}
+.pin button:hover{background:var(--red);color:#fff}
+.pin.live{border-style:dashed}
+.pin.live .tag{font-size:10px;font-weight:700;color:#fff;background:var(--c);border-radius:999px;padding:2px 7px;text-transform:uppercase;letter-spacing:.6px;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.45}}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.name-cards{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:18px 0}
+.ncard{padding:16px 18px;border-top:5px solid var(--c);animation:pop .55s cubic-bezier(.34,1.56,.64,1) both}
+.ncard .nm{font-weight:800;color:var(--plum);font-size:17px;display:flex;align-items:center;gap:8px}
+.ncard .big{font-size:24px;white-space:nowrap;font-weight:800;color:var(--plum-d);margin-top:6px;letter-spacing:-.5px}
+.ncard .meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}
+.ncard .trend{font-weight:700}
+.ncard .trend.up{color:#3F8A2E}.ncard .trend.down{color:#C0392B}
+.chart-card{position:relative}
+#line{height:470px}
+.chart-tools{display:flex;gap:8px;align-items:center}
+.empty{position:absolute;inset:70px 20px 20px;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:var(--muted);font-size:14px;gap:8px;pointer-events:none}
+.empty.show{display:flex}
+.empty .e1{font-size:46px;animation:bounce 2s ease-in-out infinite}
+@keyframes bounce{50%{transform:translateY(-10px)}}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,120px);background:var(--plum-d);color:#fff;padding:12px 18px;border-radius:14px;font-size:13.5px;font-weight:600;z-index:100;transition:transform .35s cubic-bezier(.34,1.56,.64,1);box-shadow:0 12px 30px -10px rgba(0,0,0,.4);max-width:90vw}
+.toast.show{transform:translate(-50%,0)}
+.hint{font-size:12px;color:var(--muted)}
+
+/* ---------- footer ---------- */
+footer{position:relative;z-index:1;background:var(--plum-d);color:#EDE6F1;text-align:center;padding:22px 16px;font-size:14px;letter-spacing:.3px}
+footer .love{font-weight:800;color:#fff;display:inline-flex;align-items:center;gap:6px}
+footer .heart{display:inline-block;color:var(--red);animation:beat 1.2s ease-in-out infinite;font-size:18px}
+footer .who{font-weight:700;color:var(--green)}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.3)}30%{transform:scale(1)}45%{transform:scale(1.2)}}
+
+.err{padding:30px;text-align:center;color:var(--muted)}
+@media (max-width:1050px){
+  .row-map,.row-corr{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .bar{flex-wrap:wrap}
+  nav.tabs{order:3;width:100%;justify-content:center}
+}
+@media (max-width:560px){
+  .kpis{grid-template-columns:1fr}
+  .tab{padding:9px 12px;font-size:13px}
+  #map{height:340px}
+  .hero h1{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="blobs"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="#" onclick="return false">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="23" fill="#fff"/>
+        <rect x="21.5" y="25" width="5" height="14" rx="2.5" fill="#5C3D67"/>
+        <circle cx="17" cy="20" r="8" fill="#44A394"/>
+        <circle cx="31" cy="20" r="8" fill="#81C06B"/>
+        <circle cx="24" cy="13" r="8" fill="#8A4FB0"/>
+        <circle cx="20" cy="11" r="2" fill="#fff" opacity=".7"/>
+      </svg>
+      <div><div class="t1">Family Tree</div><div class="t2" data-i18n="brandSub">Painel de dados</div></div>
+    </a>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="alcohol" role="tab"><span class="ico">🌍</span><span data-i18n="tabAlcohol">Consumo de Álcool</span></button>
+      <button class="tab" data-tab="names" role="tab"><span class="ico">👶</span><span data-i18n="tabNames">Nomes do Brasil · IBGE</span></button>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button data-lang="pt" class="on">PT-BR</button>
+      <button data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= ALCOHOL ================= -->
+  <section class="panel show" id="panel-alcohol">
+    <div class="hero">
+      <div>
+        <h1 data-i18n-html="alcTitle">O mundo e o <span>álcool</span></h1>
+        <p data-i18n="alcSub">Quanto cada país bebe por pessoa ao ano — por tipo de bebida e em litros de álcool puro. Passe o mouse no mapa, arraste para navegar e use a escala para filtrar faixas.</p>
+      </div>
+      <div class="pill-src" data-i18n="alcSrc">Fonte: drinks.csv · OMS (2010) · 193 países</div>
+    </div>
+
+    <div class="filters" id="drinkFilters">
+      <span class="lbl" data-i18n="filterBy">Filtrar por bebida:</span>
+    </div>
+
+    <div class="grid kpis" id="alcKpis">
+      <div class="card kpi"><div class="lbl" data-i18n="kAvg">Média mundial</div><div class="val" id="kAvg">–</div><div class="foot" id="kAvgF"></div></div>
+      <div class="card kpi"><div class="lbl" data-i18n="kTop">Maior consumo</div><div class="val" id="kTop">–</div><div class="foot" id="kTopF"></div></div>
+      <div class="card kpi"><div class="lbl" data-i18n="kBr">Brasil</div><div class="val" id="kBr">–</div><div class="foot" id="kBrF"></div></div>
+      <div class="card kpi"><div class="lbl" data-i18n="kZero">Países com consumo zero</div><div class="val" id="kZero">–</div><div class="foot" id="kZeroF"></div></div>
+    </div>
+
+    <div class="grid row-map">
+      <div class="card">
+        <h3 id="mapTitle">🗺️ Mapa</h3>
+        <div class="sub" id="mapSub"></div>
+        <div class="map-wrap"><div id="map"></div>
+          <div class="mapctl"><button data-z="in" title="Zoom +">＋</button><button data-z="out" title="Zoom −">−</button><button data-z="reset" title="Reset">⟲</button></div></div>
+      </div>
+      <div class="card">
+        <h3 id="topTitle">🏆 Top 10</h3>
+        <div class="sub" data-i18n="topSub">Passe o mouse numa barra para destacar o país no mapa.</div>
+        <div id="top10"></div>
+      </div>
+    </div>
+
+    <div class="grid row-corr">
+      <div class="card">
+        <h3>🔗 <span data-i18n="corrTitle">Correlação de Pearson</span></h3>
+        <div class="sub" data-i18n="corrSub">Coeficiente r entre cada tipo de bebida e os litros de álcool puro. Clique numa célula para ver o par no gráfico ao lado.</div>
+        <div id="heat"></div>
+      </div>
+      <div class="card">
+        <div class="head-row">
+          <div>
+            <h3 id="scTitle">📈 Dispersão</h3>
+            <div class="sub" id="scSub"></div>
+          </div>
+          <div class="mini-chips" id="pairChips"></div>
+        </div>
+        <div id="scatter"></div>
+        <div class="insight" id="scInsight"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details class="tbl" id="tblDetails">
+        <summary data-i18n="tblTitle">Ver todos os dados em tabela</summary>
+        <div class="tbl-tools">
+          <input id="tblSearch" type="search" data-i18n-ph="tblSearch" placeholder="Buscar país…">
+          <span class="hint" data-i18n="tblHint">Clique no cabeçalho para ordenar</span>
+        </div>
+        <div class="tbl-wrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= NAMES ================= -->
+  <section class="panel" id="panel-names">
+    <div class="hero">
+      <div>
+        <h1 data-i18n-html="nmTitle">Qual a história do <span>seu nome?</span></h1>
+        <p data-i18n="nmSub">Digite um nome e veja, na hora, quantas pessoas foram registradas com ele em cada década, segundo o Censo 2010 do IBGE. Aperte Enter para fixar e comparar até 5 nomes.</p>
+      </div>
+      <div class="pill-src" data-i18n="nmSrc">Fonte: API de Nomes · IBGE (Censo 2010)</div>
+    </div>
+
+    <div class="card search-card">
+      <div class="search-row">
+        <div class="sbox" id="sbox">
+          <span class="mag">🔎</span>
+          <input id="nameInput" type="text" autocomplete="off" spellcheck="false" maxlength="30" data-i18n-ph="nmPh" placeholder="Digite um nome…">
+          <span class="spin"></span>
+        </div>
+        <button class="btn" id="pinBtn"><span>＋</span><span data-i18n="pinBtn">Comparar</span></button>
+        <div class="seg" id="sexSeg">
+          <button data-sex="" class="on" data-i18n="sexAll">Todos</button>
+          <button data-sex="F" data-i18n="sexF">Feminino</button>
+          <button data-sex="M" data-i18n="sexM">Masculino</button>
+        </div>
+      </div>
+      <div class="under">
+        <div class="sugs"><span data-i18n="trySug">Experimente:</span></div>
+        <div class="hint" id="nmHint" style="color:#C0392B;font-weight:600"></div>
+      </div>
+      <div class="pins" id="pins"></div>
+    </div>
+
+    <div class="grid name-cards" id="nameCards"></div>
+
+    <div class="card chart-card">
+      <div class="head-row">
+        <div>
+          <h3>📊 <span data-i18n="lineTitle">Registros de nascimento por década</span></h3>
+          <div class="sub" data-i18n="lineSub">Pessoas vivas em 2010, agrupadas pela década de nascimento. Passe o mouse para detalhes; clique na legenda para ocultar nomes.</div>
+        </div>
+        <div class="chart-tools">
+          <button class="btn ghost" id="replayBtn">▶ <span data-i18n="replay">Reproduzir animação</span></button>
+        </div>
+      </div>
+      <div id="line"></div>
+      <div class="empty" id="lineEmpty"><div class="e1">✨</div><div data-i18n="emptyLine">Digite um nome acima para começar</div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="love"><span data-i18n="madeWith">Feito com</span> <span class="heart">❤</span> <span data-i18n="love">AMOR</span></span>
+  <span data-i18n="by">por</span> <span class="who">Fernando</span>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   DATA  — drinks.csv (embedded) : [iso numeric, name EN, name PT, beer, spirit, wine, litres]
+   ===================================================================== */
+const RAW = [["004","Afghanistan","Afeganistão",0,0,0,0.0],["008","Albania","Albânia",89,132,54,4.9],["012","Algeria","Argélia",25,0,14,0.7],["020","Andorra","Andorra",245,138,312,12.4],["024","Angola","Angola",217,57,45,5.9],["028","Antigua & Barbuda","Antígua e Barbuda",102,128,45,4.9],["032","Argentina","Argentina",193,25,221,8.3],["051","Armenia","Armênia",21,179,11,3.8],["036","Australia","Austrália",261,72,212,10.4],["040","Austria","Áustria",279,75,191,9.7],["031","Azerbaijan","Azerbaijão",21,46,5,1.3],["044","Bahamas","Bahamas",122,176,51,6.3],["048","Bahrain","Bahrein",42,63,7,2.0],["050","Bangladesh","Bangladesh",0,0,0,0.0],["052","Barbados","Barbados",143,173,36,6.3],["112","Belarus","Bielorrússia",142,373,42,14.4],["056","Belgium","Bélgica",295,84,212,10.5],["084","Belize","Belize",263,114,8,6.8],["204","Benin","Benin",34,4,13,1.1],["064","Bhutan","Butão",23,0,0,0.4],["068","Bolivia","Bolívia",167,41,8,3.8],["070","Bosnia-Herzegovina","Bósnia e Herzegovina",76,173,8,4.6],["072","Botswana","Botsuana",173,35,35,5.4],["076","Brazil","Brasil",245,145,16,7.2],["096","Brunei","Brunei",31,2,1,0.6],["100","Bulgaria","Bulgária",231,252,94,10.3],["854","Burkina Faso","Burkina Faso",25,7,7,4.3],["108","Burundi","Burundi",88,0,0,6.3],["384","Cote d'Ivoire","Costa do Marfim",37,1,7,4.0],["132","Cabo Verde","Cabo Verde",144,56,16,4.0],["116","Cambodia","Camboja",57,65,1,2.2],["120","Cameroon","Camarões",147,1,4,5.8],["124","Canada","Canadá",240,122,100,8.2],["140","Central African Republic","República Centro-Africana",17,2,1,1.8],["148","Chad","Chade",15,1,1,0.4],["152","Chile","Chile",130,124,172,7.6],["156","China","China",79,192,8,5.0],["170","Colombia","Colômbia",159,76,3,4.2],["174","Comoros","Comores",1,3,1,0.1],["178","Congo","Congo",76,1,9,1.7],["184","Cook Islands","Ilhas Cook",0,254,74,5.9],["188","Costa Rica","Costa Rica",149,87,11,4.4],["191","Croatia","Croácia",230,87,254,10.2],["192","Cuba","Cuba",93,137,5,4.2],["196","Cyprus","Chipre",192,154,113,8.2],["203","Czech Republic","República Tcheca",361,170,134,11.8],["408","North Korea","Coreia do Norte",0,0,0,0.0],["180","DR Congo","RD do Congo",32,3,1,2.3],["208","Denmark","Dinamarca",224,81,278,10.4],["262","Djibouti","Djibuti",15,44,3,1.1],["212","Dominica","Dominica",52,286,26,6.6],["214","Dominican Republic","República Dominicana",193,147,9,6.2],["218","Ecuador","Equador",162,74,3,4.2],["818","Egypt","Egito",6,4,1,0.2],["222","El Salvador","El Salvador",52,69,2,2.2],["226","Equatorial Guinea","Guiné Equatorial",92,0,233,5.8],["232","Eritrea","Eritreia",18,0,0,0.5],["233","Estonia","Estônia",224,194,59,9.5],["231","Ethiopia","Etiópia",20,3,0,0.7],["242","Fiji","Fiji",77,35,1,2.0],["246","Finland","Finlândia",263,133,97,10.0],["250","France","França",127,151,370,11.8],["266","Gabon","Gabão",347,98,59,8.9],["270","Gambia","Gâmbia",8,0,1,2.4],["268","Georgia","Geórgia",52,100,149,5.4],["276","Germany","Alemanha",346,117,175,11.3],["288","Ghana","Gana",31,3,10,1.8],["300","Greece","Grécia",133,112,218,8.3],["308","Grenada","Granada",199,438,28,11.9],["320","Guatemala","Guatemala",53,69,2,2.2],["324","Guinea","Guiné",9,0,2,0.2],["624","Guinea-Bissau","Guiné-Bissau",28,31,21,2.5],["328","Guyana","Guiana",93,302,1,7.1],["332","Haiti","Haiti",1,326,1,5.9],["340","Honduras","Honduras",69,98,2,3.0],["348","Hungary","Hungria",234,215,185,11.3],["352","Iceland","Islândia",233,61,78,6.6],["356","India","Índia",9,114,0,2.2],["360","Indonesia","Indonésia",5,1,0,0.1],["364","Iran","Irã",0,0,0,0.0],["368","Iraq","Iraque",9,3,0,0.2],["372","Ireland","Irlanda",313,118,165,11.4],["376","Israel","Israel",63,69,9,2.5],["380","Italy","Itália",85,42,237,6.5],["388","Jamaica","Jamaica",82,97,9,3.4],["392","Japan","Japão",77,202,16,7.0],["400","Jordan","Jordânia",6,21,1,0.5],["398","Kazakhstan","Cazaquistão",124,246,12,6.8],["404","Kenya","Quênia",58,22,2,1.8],["296","Kiribati","Kiribati",21,34,1,1.0],["414","Kuwait","Kuwait",0,0,0,0.0],["417","Kyrgyzstan","Quirguistão",31,97,6,2.4],["418","Laos","Laos",62,0,123,6.2],["428","Latvia","Letônia",281,216,62,10.5],["422","Lebanon","Líbano",20,55,31,1.9],["426","Lesotho","Lesoto",82,29,0,2.8],["430","Liberia","Libéria",19,152,2,3.1],["434","Libya","Líbia",0,0,0,0.0],["440","Lithuania","Lituânia",343,244,56,12.9],["442","Luxembourg","Luxemburgo",236,133,271,11.4],["450","Madagascar","Madagascar",26,15,4,0.8],["454","Malawi","Malawi",8,11,1,1.5],["458","Malaysia","Malásia",13,4,0,0.3],["462","Maldives","Maldivas",0,0,0,0.0],["466","Mali","Mali",5,1,1,0.6],["470","Malta","Malta",149,100,120,6.6],["584","Marshall Islands","Ilhas Marshall",0,0,0,0.0],["478","Mauritania","Mauritânia",0,0,0,0.0],["480","Mauritius","Maurício",98,31,18,2.6],["484","Mexico","México",238,68,5,5.5],["583","Micronesia","Micronésia",62,50,18,2.3],["492","Monaco","Mônaco",0,0,0,0.0],["496","Mongolia","Mongólia",77,189,8,4.9],["499","Montenegro","Montenegro",31,114,128,4.9],["504","Morocco","Marrocos",12,6,10,0.5],["508","Mozambique","Moçambique",47,18,5,1.3],["104","Myanmar","Mianmar",5,1,0,0.1],["516","Namibia","Namíbia",376,3,1,6.8],["520","Nauru","Nauru",49,0,8,1.0],["524","Nepal","Nepal",5,6,0,0.2],["528","Netherlands","Países Baixos",251,88,190,9.4],["554","New Zealand","Nova Zelândia",203,79,175,9.3],["558","Nicaragua","Nicarágua",78,118,1,3.5],["562","Niger","Níger",3,2,1,0.1],["566","Nigeria","Nigéria",42,5,2,9.1],["570","Niue","Niue",188,200,7,7.0],["578","Norway","Noruega",169,71,129,6.7],["512","Oman","Omã",22,16,1,0.7],["586","Pakistan","Paquistão",0,0,0,0.0],["585","Palau","Palau",306,63,23,6.9],["591","Panama","Panamá",285,104,18,7.2],["598","Papua New Guinea","Papua-Nova Guiné",44,39,1,1.5],["600","Paraguay","Paraguai",213,117,74,7.3],["604","Peru","Peru",163,160,21,6.1],["608","Philippines","Filipinas",71,186,1,4.6],["616","Poland","Polônia",343,215,56,10.9],["620","Portugal","Portugal",194,67,339,11.0],["634","Qatar","Catar",1,42,7,0.9],["410","South Korea","Coreia do Sul",140,16,9,9.8],["498","Moldova","Moldávia",109,226,18,6.3],["642","Romania","Romênia",297,122,167,10.4],["643","Russian Federation","Rússia",247,326,73,11.5],["646","Rwanda","Ruanda",43,2,0,6.8],["659","St. Kitts & Nevis","São Cristóvão e Névis",194,205,32,7.7],["662","St. Lucia","Santa Lúcia",171,315,71,10.1],["670","St. Vincent & the Grenadines","São Vicente e Granadinas",120,221,11,6.3],["882","Samoa","Samoa",105,18,24,2.6],["674","San Marino","San Marino",0,0,0,0.0],["678","Sao Tome & Principe","São Tomé e Príncipe",56,38,140,4.2],["682","Saudi Arabia","Arábia Saudita",0,5,0,0.1],["686","Senegal","Senegal",9,1,7,0.3],["688","Serbia","Sérvia",283,131,127,9.6],["690","Seychelles","Seicheles",157,25,51,4.1],["694","Sierra Leone","Serra Leoa",25,3,2,6.7],["702","Singapore","Singapura",60,12,11,1.5],["703","Slovakia","Eslováquia",196,293,116,11.4],["705","Slovenia","Eslovênia",270,51,276,10.6],["090","Solomon Islands","Ilhas Salomão",56,11,1,1.2],["706","Somalia","Somália",0,0,0,0.0],["710","South Africa","África do Sul",225,76,81,8.2],["724","Spain","Espanha",284,157,112,10.0],["144","Sri Lanka","Sri Lanka",16,104,0,2.2],["729","Sudan","Sudão",8,13,0,1.7],["740","Suriname","Suriname",128,178,7,5.6],["748","Swaziland","Essuatíni",90,2,2,4.7],["752","Sweden","Suécia",152,60,186,7.2],["756","Switzerland","Suíça",185,100,280,10.2],["760","Syria","Síria",5,35,16,1.0],["762","Tajikistan","Tajiquistão",2,15,0,0.3],["764","Thailand","Tailândia",99,258,1,6.4],["807","Macedonia","Macedônia do Norte",106,27,86,3.9],["626","Timor-Leste","Timor-Leste",1,1,4,0.1],["768","Togo","Togo",36,2,19,1.3],["776","Tonga","Tonga",36,21,5,1.1],["780","Trinidad & Tobago","Trinidad e Tobago",197,156,7,6.4],["788","Tunisia","Tunísia",51,3,20,1.3],["792","Turkey","Turquia",51,22,7,1.4],["795","Turkmenistan","Turcomenistão",19,71,32,2.2],["798","Tuvalu","Tuvalu",6,41,9,1.0],["800","Uganda","Uganda",45,9,0,8.3],["804","Ukraine","Ucrânia",206,237,45,8.9],["784","United Arab Emirates","Emirados Árabes Unidos",16,135,5,2.8],["826","United Kingdom","Reino Unido",219,126,195,10.4],["834","Tanzania","Tanzânia",36,6,1,5.7],["840","USA","Estados Unidos",249,158,84,8.7],["858","Uruguay","Uruguai",115,35,220,6.6],["860","Uzbekistan","Uzbequistão",25,101,8,2.4],["548","Vanuatu","Vanuatu",21,18,11,0.9],["862","Venezuela","Venezuela",333,100,3,7.7],["704","Vietnam","Vietnã",111,2,1,2.0],["887","Yemen","Iêmen",6,0,0,0.1],["894","Zambia","Zâmbia",32,19,4,2.5],["716","Zimbabwe","Zimbábue",64,18,4,4.7]];
+const IBGE_API = 'https://servicodados.ibge.gov.br/api/v2/censos/nomes/';
+
+const COUNTRIES = RAW.map(r => ({iso:r[0], en:r[1], pt:r[2], beer:r[3], spirit:r[4], wine:r[5], total:r[6]}));
+COUNTRIES.forEach(c => {
+  const m = Math.max(c.beer, c.spirit, c.wine);
+  c.dom = m === 0 ? 0 : (c.beer === m ? 1 : c.spirit === m ? 2 : 3);
+});
+const BY_ISO = Object.fromEntries(COUNTRIES.map(c => [c.iso, c]));
+
+/* =====================================================================
+   I18N
+   ===================================================================== */
+const I18N = {
+  pt: {
+    brandSub:'Painel de dados', tabAlcohol:'Consumo de Álcool', tabNames:'Nomes do Brasil · IBGE',
+    alcTitle:'O mundo e o <span>álcool</span>',
+    alcSub:'Quanto cada país bebe por pessoa ao ano — por tipo de bebida e em litros de álcool puro. Passe o mouse no mapa, arraste para navegar e use a escala para filtrar faixas.',
+    alcSrc:'Fonte: drinks.csv · OMS (2010) · 193 países',
+    filterBy:'Filtrar por bebida:',
+    kAvg:'Média mundial', kTop:'Maior consumo', kBr:'Brasil', kZero:'Países com consumo zero',
+    topSub:'Passe o mouse numa barra para destacar o país no mapa.',
+    corrTitle:'Correlação de Pearson',
+    corrSub:'Coeficiente r entre cada par de variáveis. Clique numa célula para ver o par no gráfico ao lado.',
+    tblTitle:'Ver todos os dados em tabela', tblSearch:'Buscar país…', tblHint:'Clique no cabeçalho para ordenar',
+    metric:{total:'Álcool puro', beer:'Cerveja', spirit:'Destilados', wine:'Vinho', dom:'Bebida predominante'},
+    short:{total:'Álcool puro', beer:'Cerveja', spirit:'Destilados', wine:'Vinho'},
+    unit:{total:'L', beer:'latas', spirit:'doses', wine:'taças'},
+    unitLong:{total:'litros de álcool puro por pessoa/ano', beer:'latas de cerveja por pessoa/ano', spirit:'doses de destilado por pessoa/ano', wine:'taças de vinho por pessoa/ano'},
+    domNone:'Não consome', noData:'Sem dados',
+    mapTitle:m=>`🗺️ Mapa · ${m}`, mapSubDom:'Qual tipo de bebida domina em cada país (clique na legenda para filtrar).',
+    topTitle:m=>`🏆 Top 10 · ${m}`,
+    rank:(r,n)=>`${r}º de ${n} países`, avgFoot:'por pessoa ao ano', leader:'lidera o ranking',
+    zeroFoot:'não registram esse consumo',
+    scTitle:(a,b)=>`📈 ${a} × ${b}`, scSub:'Cada ponto é um país. A linha tracejada é a regressão linear.',
+    strength:{vs:'muito forte', s:'forte', m:'moderada', w:'fraca', n:'muito fraca ou nula'},
+    pos:'positiva', neg:'negativa',
+    insight:(a,b,r,r2,str,sign,best)=>`Correlação <b>${str} ${sign}</b> entre <b>${a}</b> e <b>${b}</b> (r = ${r}). Cerca de <b>${r2}</b> da variação de uma é explicada pela outra. ${best}`,
+    bestTxt:(t,r)=>`Entre os tipos de bebida, <b>${t}</b> é o que mais acompanha o total de álcool puro (r = ${r}).`,
+    countries:'países', dominant:'Predomina',
+    tblCols:['País','Cerveja (latas)','Destilados (doses)','Vinho (taças)','Álcool puro (L)','Predomina'],
+    nmTitle:'Qual a história do <span>seu nome?</span>',
+    nmSub:'Digite um nome e veja, na hora, quantas pessoas foram registradas com ele em cada década, segundo o Censo 2010 do IBGE. Aperte Enter para fixar e comparar até 5 nomes.',
+    nmSrc:'Fonte: API de Nomes · IBGE (Censo 2010)', nmPh:'Digite um nome…', pinBtn:'Comparar',
+    sexAll:'Todos', sexF:'Feminino', sexM:'Masculino', trySug:'Experimente:',
+    lineTitle:'Registros de nascimento por década',
+    lineSub:'Pessoas vivas em 2010, agrupadas pela década de nascimento. Passe o mouse para detalhes; clique na legenda para ocultar nomes.',
+    replay:'Reproduzir animação', emptyLine:'Digite um nome acima para começar',
+    before1930:'Até 1930', people:'pessoas', peak:'Pico', peakIn:'pico em', live:'digitando',
+    trendTxt:'vs. década anterior', notFound:n=>`Não encontramos "${n}" no Censo 2010 do IBGE.`,
+    netErr:'Não foi possível consultar a API do IBGE. Verifique sua conexão.',
+    maxPins:'Você pode comparar até 5 nomes.', firstOnly:'Usei apenas o primeiro nome — a API do IBGE busca nomes simples.',
+    yAxis:'Registros', total:'Total',
+    madeWith:'Feito com', love:'AMOR', by:'por',
+    mapFail:'Não foi possível carregar o mapa-múndi (sem conexão com a CDN).'
+  },
+  en: {
+    brandSub:'Data dashboard', tabAlcohol:'Alcohol Consumption', tabNames:'Brazilian Names · IBGE',
+    alcTitle:'The world and <span>alcohol</span>',
+    alcSub:'How much each country drinks per person per year — by type of drink and in litres of pure alcohol. Hover the map, drag to pan and use the scale to filter ranges.',
+    alcSrc:'Source: drinks.csv · WHO (2010) · 193 countries',
+    filterBy:'Filter by drink:',
+    kAvg:'World average', kTop:'Highest consumption', kBr:'Brazil', kZero:'Countries with zero consumption',
+    topSub:'Hover a bar to highlight the country on the map.',
+    corrTitle:'Pearson correlation',
+    corrSub:'Coefficient r between each pair of variables. Click a cell to see that pair in the chart alongside.',
+    tblTitle:'See all data as a table', tblSearch:'Search country…', tblHint:'Click a header to sort',
+    metric:{total:'Pure alcohol', beer:'Beer', spirit:'Spirits', wine:'Wine', dom:'Dominant drink'},
+    short:{total:'Pure alcohol', beer:'Beer', spirit:'Spirits', wine:'Wine'},
+    unit:{total:'L', beer:'cans', spirit:'shots', wine:'glasses'},
+    unitLong:{total:'litres of pure alcohol per person/year', beer:'cans of beer per person/year', spirit:'shots of spirits per person/year', wine:'glasses of wine per person/year'},
+    domNone:'No consumption', noData:'No data',
+    mapTitle:m=>`🗺️ Map · ${m}`, mapSubDom:'Which type of drink dominates in each country (click the legend to filter).',
+    topTitle:m=>`🏆 Top 10 · ${m}`,
+    rank:(r,n)=>`#${r} of ${n} countries`, avgFoot:'per person per year', leader:'tops the ranking',
+    zeroFoot:'report no such consumption',
+    scTitle:(a,b)=>`📈 ${a} × ${b}`, scSub:'Each dot is a country. The dashed line is the linear regression.',
+    strength:{vs:'very strong', s:'strong', m:'moderate', w:'weak', n:'very weak or no'},
+    pos:'positive', neg:'negative',
+    insight:(a,b,r,r2,str,sign,best)=>`<b>${cap(str)} ${sign}</b> correlation between <b>${a}</b> and <b>${b}</b> (r = ${r}). About <b>${r2}</b> of the variation in one is explained by the other. ${best}`,
+    bestTxt:(t,r)=>`Among drink types, <b>${t}</b> tracks total pure alcohol most closely (r = ${r}).`,
+    countries:'countries', dominant:'Dominant',
+    tblCols:['Country','Beer (cans)','Spirits (shots)','Wine (glasses)','Pure alcohol (L)','Dominant'],
+    nmTitle:'What is the story of <span>your name?</span>',
+    nmSub:'Type a name and instantly see how many people were registered with it in each decade, according to IBGE’s 2010 Census. Press Enter to pin it and compare up to 5 names.',
+    nmSrc:'Source: Names API · IBGE (2010 Census)', nmPh:'Type a name…', pinBtn:'Compare',
+    sexAll:'All', sexF:'Female', sexM:'Male', trySug:'Try:',
+    lineTitle:'Birth records by decade',
+    lineSub:'People alive in 2010, grouped by decade of birth. Hover for details; click the legend to hide names.',
+    replay:'Replay animation', emptyLine:'Type a name above to start',
+    before1930:'Before 1930', people:'people', peak:'Peak', peakIn:'peak in', live:'typing',
+    trendTxt:'vs. previous decade', notFound:n=>`"${n}" was not found in IBGE’s 2010 Census.`,
+    netErr:'Could not reach the IBGE API. Please check your connection.',
+    maxPins:'You can compare up to 5 names.', firstOnly:'Only the first name was used — the IBGE API searches single names.',
+    yAxis:'Records', total:'Total',
+    madeWith:'Made with', love:'LOVE', by:'by',
+    mapFail:'Could not load the world map (no connection to the CDN).'
+  }
+};
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+let LANG = 'pt';
+try { const s = localStorage.getItem('ft-lang'); if (s === 'en' || s === 'pt') LANG = s; } catch(e){}
+const T = () => I18N[LANG];
+const nf = (v, d=0) => new Intl.NumberFormat(LANG==='pt'?'pt-BR':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const cname = c => LANG==='pt' ? c.pt : c.en;
+
+/* =====================================================================
+   THEME
+   ===================================================================== */
+const FONT = "Sora, system-ui, sans-serif";
+const COLOR = {total:'#4F9A3A', beer:'#D68A12', spirit:'#16A08C', wine:'#8A4FB0'};
+const RAMP = {
+  total:['#EEF7EA','#CFE8C4','#A3D18F','#6DB352','#3F8A2E','#22561A'],
+  beer:['#FCF3E3','#F6D9A6','#EDB65C','#D68A12','#A0640A','#6B4206'],
+  spirit:['#E6F5F2','#B3E3DA','#6FC8B8','#16A08C','#0E7566','#094D44'],
+  wine:['#F3ECF8','#DCC6EA','#BC97D6','#8A4FB0','#64348A','#3F1F59']
+};
+const DOM_COLOR = {0:'#CFC8D4',1:COLOR.beer,2:COLOR.spirit,3:COLOR.wine};
+const NO_DATA = '#ECE7F0';
+const NAME_COLORS = ['#8A4FB0','#16A08C','#D68A12','#E0475E','#4C8FD6'];
+const AXIS = {axisLine:{lineStyle:{color:'#D9D1DE'}}, axisTick:{show:false}, axisLabel:{color:'#7A7280',fontFamily:FONT,fontSize:11}, splitLine:{lineStyle:{color:'#F0EBF3',type:'dashed'}}, nameTextStyle:{color:'#7A7280',fontFamily:FONT,fontSize:11}};
+const TIP = {backgroundColor:'rgba(255,255,255,.97)', borderColor:'#E6DDEB', borderWidth:1, padding:[10,14], textStyle:{color:'#494949',fontFamily:FONT,fontSize:12}, extraCssText:'border-radius:14px;box-shadow:0 12px 30px -10px rgba(92,61,103,.35);'};
+
+/* =====================================================================
+   GENERIC HELPERS
+   ===================================================================== */
+function applyI18n(){
+  document.documentElement.lang = LANG==='pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { const v = T()[el.dataset.i18n]; if (typeof v === 'string') el.textContent = v; });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = T()[el.dataset.i18nHtml]; });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = T()[el.dataset.i18nPh]; });
+  document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+  document.title = (LANG==='pt' ? 'Family Tree · Painel de Dados' : 'Family Tree · Data Dashboard');
+}
+function animateNumber(el, to, dec=0, suffix='', dur=1100){
+  const from = parseFloat(el.dataset.v || '0') || 0;
+  el.dataset.v = to;
+  const t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0)/dur), e = 1 - Math.pow(1-p, 3);
+    el.innerHTML = nf(from + (to-from)*e, dec) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+function pearson(xs, ys){
+  const n = xs.length, mx = xs.reduce((a,b)=>a+b,0)/n, my = ys.reduce((a,b)=>a+b,0)/n;
+  let sxy=0, sxx=0, syy=0;
+  for (let i=0;i<n;i++){ const dx=xs[i]-mx, dy=ys[i]-my; sxy+=dx*dy; sxx+=dx*dx; syy+=dy*dy; }
+  return {r: sxy/Math.sqrt(sxx*syy), slope: sxy/sxx, intercept: my - (sxy/sxx)*mx};
+}
+
+/* Natural Earth I projection (for a friendlier world shape) */
+const D2R = Math.PI/180;
+const NE = {
+  project([lng, lat]){
+    const l = lng*D2R, p = lat*D2R, p2 = p*p, p4 = p2*p2;
+    const x = l * (0.8707 - 0.131979*p2 + p4*(-0.013791 + p4*(0.003971*p2 - 0.001529*p4)));
+    const y = p * (1.007226 + p2*(0.015085 + p4*(-0.044475 + 0.028874*p2 - 0.005916*p4)));
+    return [x*100, -y*100];
+  },
+  unproject([x, y]){
+    x/=100; y=-y/100;
+    let p = y, i = 25, d;
+    do {
+      const p2=p*p, p4=p2*p2;
+      d = (p*(1.007226 + p2*(0.015085 + p4*(-0.044475 + 0.028874*p2 - 0.005916*p4))) - y) /
+          (1.007226 + p2*(0.045255 + p4*(-0.311325 + 0.259866*p2 - 0.005916*11*p4)));
+      p -= d;
+    } while (Math.abs(d) > 1e-9 && --i > 0);
+    const p2=p*p, p4=p2*p2;
+    const l = x / (0.8707 + p2*(-0.131979 + p2*(-0.013791 + p4*p2*(0.003971 - 0.001529*p2))));
+    return [l/D2R, p/D2R];
+  }
+};
+
+/* =====================================================================
+   TABS & LANGUAGE
+   ===================================================================== */
+let currentTab = 'alcohol';
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  currentTab = b.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('show', p.id === 'panel-'+currentTab));
+  if (currentTab === 'names') { Names.ensure(); setTimeout(()=>Names.resize(), 30); }
+  else setTimeout(()=>Alcohol.resize(), 30);
+}));
+document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
+  if (LANG === b.dataset.lang) return;
+  LANG = b.dataset.lang;
+  try { localStorage.setItem('ft-lang', LANG); } catch(e){}
+  applyI18n(); Alcohol.render(true); Names.relabel();
+}));
+window.addEventListener('resize', () => { Alcohol.resize(); Names.resize(); });
+
+/* =====================================================================
+   ALCOHOL TAB
+   ===================================================================== */
+const Alcohol = (() => {
+  const KEYS = ['beer','spirit','wine','total'];
+  let metric = 'total', pair = ['beer','total'];
+  let mapC, topC, heatC, scC, mapReady = false;
+  const tbl = {sort:'total', dir:-1, q:''};
+
+  async function loadWorld(){
+    const urls = ['https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json',
+                  'https://unpkg.com/world-atlas@2/countries-50m.json',
+                  'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'];
+    for (const u of urls){
+      try { const r = await fetch(u); if (r.ok) return await r.json(); } catch(e){}
+    }
+    throw new Error('world');
+  }
+  const FEATURE_NAME = {};
+  async function initMap(){
+    mapC.showLoading({text:'', color:'#44A394', maskColor:'rgba(255,255,255,.6)'});
+    try {
+      const topo = await loadWorld();
+      const geo = topojson.feature(topo, topo.objects.countries);
+      geo.features = geo.features.filter(f => f.id !== '010');           // remove Antarctica
+      // rings touching the antimeridian (Russia, Fiji) carry ±180 points that would draw stripes across the map
+      const fixRing = r => {
+        let jump = false;
+        for (let k=1;k<r.length;k++) if (Math.abs(r[k][0]-r[k-1][0]) > 180){ jump = true; break; }
+        if (!jump) return r;
+        const pos = r.filter(p=>p[0]>0).length >= r.length/2;
+        return r.map(([x,y]) => [pos ? (x<0?180:x) : (x>0?-180:x), y]);
+      };
+      geo.features.forEach((f,i) => {
+        const g = f.geometry;
+        if (g && g.type === 'Polygon') g.coordinates = g.coordinates.map(fixRing);
+        else if (g && g.type === 'MultiPolygon') g.coordinates = g.coordinates.map(p=>p.map(fixRing));
+        const id = f.id != null ? String(f.id).padStart(3,'0') : 'x'+i;
+        FEATURE_NAME[id] = f.properties && f.properties.name;
+        f.properties = {name:id};
+      });
+      echarts.registerMap('world', geo);
+      mapReady = true;
+      mapC.hideLoading();
+      renderMap(true);
+    } catch(e){
+      mapC.hideLoading();
+      document.getElementById('map').innerHTML = `<div class="err">${T().mapFail}</div>`;
+    }
+  }
+
+  function buildFilters(){
+    const box = document.getElementById('drinkFilters');
+    box.querySelectorAll('.chip').forEach(c=>c.remove());
+    const ico = {total:'💧', beer:'🍺', spirit:'🥃', wine:'🍷', dom:'🎨'};
+    ['total','beer','spirit','wine','dom'].forEach(k => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (k===metric?' on':'');
+      b.style.setProperty('--c', k==='dom' ? '#5C3D67' : COLOR[k]);
+      b.innerHTML = `<span class="sw"></span>${ico[k]} ${T().metric[k]}`;
+      b.onclick = () => { metric = k; buildFilters(); renderMap(false); renderTop(); renderKpis(); };
+      box.appendChild(b);
+    });
+  }
+
+  function valueOf(c, m){ return c[m === 'dom' ? 'total' : m]; }
+  function fmtVal(v, m){ return m==='total' ? nf(v,1)+' L' : nf(v)+' '+T().unit[m]; }
+
+  function tipHtml(c){
+    const t = T(), mx = {beer:376, spirit:438, wine:370};
+    const row = k => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+        <span style="width:70px;color:#7A7280">${t.short[k]}</span>
+        <span style="flex:1;height:8px;background:#F1ECF4;border-radius:4px;overflow:hidden;min-width:90px"><span style="display:block;height:100%;width:${(c[k]/mx[k]*100).toFixed(1)}%;background:${COLOR[k]};border-radius:4px"></span></span>
+        <b style="min-width:62px;text-align:right">${nf(c[k])} ${t.unit[k]}</b></div>`;
+    return `<div style="min-width:240px"><div style="font-weight:800;color:#5C3D67;font-size:14px;margin-bottom:6px">${cname(c)}</div>
+      ${row('beer')}${row('spirit')}${row('wine')}
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid #EEE7F2;display:flex;justify-content:space-between">
+        <span>${t.short.total}</span><b style="color:#3F8A2E">${nf(c.total,1)} L</b></div>
+      <div style="display:flex;justify-content:space-between;color:#7A7280"><span>${t.dominant}</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${DOM_COLOR[c.dom]};margin-right:5px"></span>${c.dom?t.short[['','beer','spirit','wine'][c.dom]]:t.domNone}</span></div></div>`;
+  }
+
+  function renderMap(first){
+    const t = T();
+    document.getElementById('mapTitle').textContent = t.mapTitle(t.metric[metric]);
+    document.getElementById('mapSub').textContent = metric==='dom' ? t.mapSubDom : t.unitLong[metric];
+    if (!mapReady) return;
+    const data = COUNTRIES.map(c => ({name:c.iso, value: metric==='dom' ? c.dom : c[metric]}));
+    const max = metric==='dom' ? 3 : Math.max(...COUNTRIES.map(c=>c[metric]));
+    const vm = metric==='dom'
+      ? {type:'piecewise', seriesIndex:0, orient:'horizontal', left:'center', bottom:4, itemGap:16, itemWidth:14, itemHeight:14, itemSymbol:'circle',
+         textStyle:{fontFamily:FONT,color:'#494949',fontSize:12},
+         pieces:[{value:1,label:t.short.beer,color:COLOR.beer},{value:2,label:t.short.spirit,color:COLOR.spirit},{value:3,label:t.short.wine,color:COLOR.wine},{value:0,label:t.domNone,color:DOM_COLOR[0]}]}
+      : {type:'continuous', seriesIndex:0, min:0, max: Math.ceil(max), calculable:true, realtime:true, orient:'horizontal', left:'center', bottom:4,
+         itemWidth:12, itemHeight:260, formatter:v => metric==='total' ? nf(v,1)+' L' : nf(v)+' '+t.unit[metric],
+         textStyle:{fontFamily:FONT,color:'#7A7280',fontSize:11}, inRange:{color:RAMP[metric]},
+         handleStyle:{borderColor:'#5C3D67'}, indicatorStyle:{borderColor:'#5C3D67'}};
+    mapC.setOption({
+      tooltip:{...TIP, trigger:'item', formatter:p => { const c = BY_ISO[p.name]; return c ? tipHtml(c) : `<b>${FEATURE_NAME[p.name]||''}</b><br><span style="color:#7A7280">${t.noData}</span>`; }},
+      visualMap: vm,
+      series:[{type:'map', map:'world', projection:NE, roam:'move', scaleLimit:{min:1,max:12},
+        top:8, bottom:52, left:4, right:4,
+        itemStyle:{areaColor:NO_DATA, borderColor:'#FFFFFF', borderWidth:.6},
+        emphasis:{label:{show:false}, itemStyle:{areaColor:'#FFD166', borderColor:'#5C3D67', borderWidth:1.4, shadowBlur:10, shadowColor:'rgba(92,61,103,.4)'}},
+        select:{disabled:true},
+        animationDurationUpdate:900, animationEasingUpdate:'cubicInOut',
+        data}]
+    }, {replaceMerge:['visualMap']});
+  }
+
+  function renderTop(){
+    const t = T(), m = metric === 'dom' ? 'total' : metric;
+    document.getElementById('topTitle').textContent = t.topTitle(t.metric[metric === 'dom' ? 'total' : metric]);
+    const top = [...COUNTRIES].sort((a,b)=>b[m]-a[m]).slice(0,10);
+    topC.setOption({
+      grid:{left:8, right:66, top:6, bottom:6, containLabel:true},
+      tooltip:{...TIP, trigger:'item', formatter:p=>tipHtml(BY_ISO[p.data.iso])},
+      xAxis:{type:'value', show:false, max:'dataMax'},
+      yAxis:{type:'category', inverse:true, data:top.map(cname), ...AXIS, axisLine:{show:false}, axisLabel:{...AXIS.axisLabel, color:'#494949', fontSize:12, fontWeight:600, width:120, overflow:'truncate'}},
+      series:[{type:'bar', barWidth:'58%', showBackground:true, backgroundStyle:{color:'#F6F2F8', borderRadius:[0,6,6,0]},
+        data: top.map(c=>({value:c[m], iso:c.iso, itemStyle:{color: metric==='dom' ? DOM_COLOR[c.dom] : COLOR[m], borderRadius:[0,4,4,0]}})),
+        label:{show:true, position:'right', fontFamily:FONT, fontSize:11, fontWeight:700, color:'#494949', formatter:p=> m==='total'? nf(p.value,1) : nf(p.value)},
+        animationDuration:900, animationDurationUpdate:700, animationEasing:'cubicOut', animationDelay:i=>i*60}]
+    });
+  }
+
+  function renderKpis(){
+    const t = T(), m = metric==='dom' ? 'total' : metric, dec = m==='total'?1:0, u = m==='total' ? ' L' : '';
+    const unitSmall = m==='total' ? '' : ` <small>${t.unit[m]}</small>`;
+    const vals = COUNTRIES.map(c=>c[m]);
+    const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+    const sorted = [...COUNTRIES].sort((a,b)=>b[m]-a[m]);
+    const br = BY_ISO['076'], brRank = sorted.findIndex(c=>c.iso==='076')+1;
+    const zero = vals.filter(v=>v===0).length;
+    document.querySelectorAll('#alcKpis .kpi').forEach(k=>k.style.setProperty('--accent', COLOR[m]));
+    animateNumber(document.getElementById('kAvg'), avg, dec, u + unitSmall);
+    document.getElementById('kAvgF').textContent = t.avgFoot;
+    const kTop = document.getElementById('kTop');
+    kTop.innerHTML = `<span style="font-size:22px">${cname(sorted[0])}</span>`;
+    document.getElementById('kTopF').textContent = `${fmtVal(sorted[0][m], m)} · ${t.leader}`;
+    animateNumber(document.getElementById('kBr'), br[m], dec, u + unitSmall);
+    document.getElementById('kBrF').textContent = t.rank(brRank, COUNTRIES.length);
+    animateNumber(document.getElementById('kZero'), zero, 0, ` <small>${t.countries}</small>`);
+    document.getElementById('kZeroF').textContent = t.zeroFoot;
+  }
+
+  function corrMatrix(){
+    const cols = Object.fromEntries(KEYS.map(k=>[k, COUNTRIES.map(c=>c[k])]));
+    const M = {};
+    KEYS.forEach(a => KEYS.forEach(b => { M[a+'|'+b] = a===b ? {r:1} : pearson(cols[a], cols[b]); }));
+    return M;
+  }
+  const CORR = corrMatrix();
+
+  function renderHeat(){
+    const t = T(), labels = KEYS.map(k=>t.short[k]);
+    const data = [];
+    KEYS.forEach((a,xi)=>KEYS.forEach((b,yi)=>{
+      const r = CORR[a+'|'+b].r, sel = (pair[0]===a && pair[1]===b);
+      data.push({value:[xi,yi,+r.toFixed(3)],
+        label:{color: Math.abs(r) > .55 ? '#fff' : '#3B2245'},
+        itemStyle: sel ? {borderColor:'#81C06B', borderWidth:5} : {borderColor:'#fff', borderWidth:3}});
+    }));
+    heatC.setOption({
+      grid:{left:6, right:10, top:10, bottom:54, containLabel:true},
+      tooltip:{...TIP, formatter:p=>`<b>${labels[p.value[0]]}</b> × <b>${labels[p.value[1]]}</b><br>r = <b>${nf(p.value[2],2)}</b>`},
+      xAxis:{type:'category', data:labels, ...AXIS, axisLine:{show:false}, splitArea:{show:false}, axisLabel:{...AXIS.axisLabel, fontWeight:600, color:'#494949', interval:0, fontSize:10.5}},
+      yAxis:{type:'category', inverse:true, data:labels, ...AXIS, axisLine:{show:false}, axisLabel:{...AXIS.axisLabel, fontWeight:600, color:'#494949'}},
+      visualMap:{min:-1, max:1, calculable:false, orient:'horizontal', left:'center', bottom:0, itemWidth:10, itemHeight:200,
+        text:['+1','−1'], textStyle:{fontFamily:FONT,color:'#7A7280',fontSize:11},
+        inRange:{color:['#C8571E','#F0A779','#F1EEF3','#A98BBB','#5C3D67']}},
+      series:[{type:'heatmap', data, label:{show:true, fontFamily:FONT, fontWeight:800, fontSize:15, formatter:p=>nf(p.value[2],2)},
+        emphasis:{itemStyle:{shadowBlur:14, shadowColor:'rgba(92,61,103,.45)'}},
+        animationDuration:900}]
+    });
+  }
+
+  function buildPairChips(){
+    const box = document.getElementById('pairChips'); box.innerHTML = '';
+    ['beer','spirit','wine'].forEach(k=>{
+      const b = document.createElement('button');
+      const on = pair[0]===k && pair[1]==='total';
+      b.className = 'chip' + (on?' on':''); b.style.setProperty('--c', COLOR[k]);
+      b.innerHTML = `<span class="sw"></span>${T().short[k]}`;
+      b.onclick = () => { pair = [k,'total']; renderCorr(); };
+      box.appendChild(b);
+    });
+  }
+
+  function renderScatter(){
+    const t = T(), [xk, yk] = pair, st = CORR[xk+'|'+yk];
+    const col = COLOR[xk === 'total' ? yk : xk];
+    document.getElementById('scTitle').textContent = t.scTitle(t.short[xk], t.short[yk]);
+    document.getElementById('scSub').innerHTML = `<span class="rbadge">r = ${nf(st.r,2)} · R² = ${nf(st.r*st.r,2)}</span> ${t.scSub}`;
+    const xs = COUNTRIES.map(c=>c[xk]);
+    const x0 = 0, x1 = Math.max(...xs);
+    const labelSet = new Set([...COUNTRIES].sort((a,b)=>(b[xk]/x1 + b[yk]/Math.max(...COUNTRIES.map(c=>c[yk])))-(a[xk]/x1 + a[yk]/Math.max(...COUNTRIES.map(c=>c[yk])))).slice(0,3).map(c=>c.iso));
+    labelSet.add('076');
+    const pts = COUNTRIES.map(c => ({name:c.iso, value:[c[xk], c[yk]],
+      itemStyle: c.iso==='076' ? {color:'#FFD166', borderColor:'#5C3D67', borderWidth:2} : undefined,
+      label: labelSet.has(c.iso) ? {show:true, formatter:cname(c), position:'top', fontFamily:FONT, fontSize:11, fontWeight:700, color:'#3B2245'} : undefined}));
+    const axisName = k => k==='total' ? t.short.total+' (L)' : `${t.short[k]} (${t.unit[k]})`;
+    scC.setOption({
+      grid:{left:30, right:24, top:24, bottom:30, containLabel:true},
+      tooltip:{...TIP, trigger:'item', formatter:p=>{ if (p.seriesIndex!==0) return ''; const c = BY_ISO[p.name];
+        return `<b style="color:#5C3D67">${cname(c)}</b><br>${t.short[xk]}: <b>${xk==='total'?nf(c[xk],1)+' L':nf(c[xk])+' '+t.unit[xk]}</b><br>${t.short[yk]}: <b>${yk==='total'?nf(c[yk],1)+' L':nf(c[yk])+' '+t.unit[yk]}</b>`; }},
+      xAxis:{type:'value', name:axisName(xk), nameLocation:'middle', nameGap:28, ...AXIS, min:0},
+      yAxis:{type:'value', name:axisName(yk), nameLocation:'middle', nameGap:38, ...AXIS, min:0},
+      series:[
+        {type:'scatter', data:pts, symbolSize:10, itemStyle:{color:col, opacity:.78, borderColor:'#fff', borderWidth:1.5},
+         emphasis:{scale:1.8, itemStyle:{opacity:1, borderColor:'#3B2245', borderWidth:2}},
+         labelLayout:{hideOverlap:true, moveOverlap:'shiftY'},
+         universalTransition:true, animationDurationUpdate:900, animationEasingUpdate:'cubicInOut'},
+        {type:'line', data:[[x0, st.intercept + st.slope*x0],[x1, st.intercept + st.slope*x1]], showSymbol:false, silent:true,
+         lineStyle:{color:'#5C3D67', width:2, type:[6,5]}, z:1, animationDuration:1200}
+      ]
+    });
+    // insight text
+    const a = Math.abs(st.r), str = a>=.9?t.strength.vs:a>=.7?t.strength.s:a>=.4?t.strength.m:a>=.2?t.strength.w:t.strength.n;
+    const best = ['beer','spirit','wine'].map(k=>[k, CORR[k+'|total'].r]).sort((p,q)=>q[1]-p[1])[0];
+    document.getElementById('scInsight').innerHTML =
+      t.insight(t.short[xk], t.short[yk], nf(st.r,2), nf(st.r*st.r*100,0)+'%', str, st.r>=0?t.pos:t.neg, t.bestTxt(t.short[best[0]], nf(best[1],2)));
+  }
+  function renderCorr(){ buildPairChips(); renderHeat(); renderScatter(); }
+
+  function renderTable(){
+    const t = T();
+    const cols = [['name',false],['beer',true],['spirit',true],['wine',true],['total',true],['dom',false]];
+    document.querySelector('#tbl thead').innerHTML = '<tr>' + cols.map(([k,num],i)=>`<th class="${num?'num':''}" data-k="${k}">${t.tblCols[i]}${tbl.sort===k?(tbl.dir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr>';
+    const q = tbl.q.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    let rows = COUNTRIES.filter(c => !q || (c.pt+' '+c.en).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q));
+    rows.sort((a,b)=>{
+      const va = tbl.sort==='name' ? cname(a) : a[tbl.sort], vb = tbl.sort==='name' ? cname(b) : b[tbl.sort];
+      return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * tbl.dir;
+    });
+    document.querySelector('#tbl tbody').innerHTML = rows.map(c=>`<tr><td><b>${cname(c)}</b></td><td class="num">${nf(c.beer)}</td><td class="num">${nf(c.spirit)}</td><td class="num">${nf(c.wine)}</td><td class="num"><b>${nf(c.total,1)}</b></td><td><span class="dot" style="background:${DOM_COLOR[c.dom]};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px"></span>${c.dom?t.short[['','beer','spirit','wine'][c.dom]]:t.domNone}</td></tr>`).join('');
+    document.querySelectorAll('#tbl th').forEach(th => th.onclick = () => {
+      const k = th.dataset.k; if (tbl.sort === k) tbl.dir *= -1; else { tbl.sort = k; tbl.dir = k==='name' ? 1 : -1; }
+      renderTable();
+    });
+  }
+
+  function render(langChange){
+    buildFilters(); renderMap(false); renderTop(); renderKpis(); renderCorr(); renderTable();
+  }
+
+  function init(){
+    mapC = echarts.init(document.getElementById('map'));
+    topC = echarts.init(document.getElementById('top10'));
+    heatC = echarts.init(document.getElementById('heat'));
+    scC = echarts.init(document.getElementById('scatter'));
+    // bar ↔ map highlight
+    topC.on('mouseover', p => { if (!mapReady) return; mapC.dispatchAction({type:'highlight', seriesIndex:0, name:p.data.iso}); scC.dispatchAction({type:'highlight', seriesIndex:0, name:p.data.iso}); });
+    topC.on('mouseout', p => { if (!mapReady) return; mapC.dispatchAction({type:'downplay', seriesIndex:0, name:p.data.iso}); scC.dispatchAction({type:'downplay', seriesIndex:0, name:p.data.iso}); });
+    // map → scatter highlight
+    mapC.on('mouseover', p => { if (BY_ISO[p.name]) scC.dispatchAction({type:'highlight', seriesIndex:0, name:p.name}); });
+    mapC.on('mouseout', p => { if (BY_ISO[p.name]) scC.dispatchAction({type:'downplay', seriesIndex:0, name:p.name}); });
+    // map zoom buttons
+    document.querySelectorAll('.mapctl button').forEach(b => b.onclick = () => {
+      if (!mapReady) return;
+      if (b.dataset.z === 'reset'){ mapC.clear(); renderMap(true); return; }
+      const cur = (mapC.getOption().series[0].zoom) || 1;
+      mapC.setOption({series:[{zoom: Math.min(12, Math.max(1, cur * (b.dataset.z==='in' ? 1.5 : 1/1.5)))}]});
+    });
+    // heatmap → scatter pair
+    heatC.on('click', p => { const a = KEYS[p.value[0]], b = KEYS[p.value[1]]; if (a===b) return; pair = [a,b]; renderCorr(); });
+    document.getElementById('tblSearch').addEventListener('input', e => { tbl.q = e.target.value; renderTable(); });
+    render();
+    initMap();
+  }
+  function resize(){ [mapC,topC,heatC,scC].forEach(c=>c && c.resize()); }
+  return {init, render, resize};
+})();
+
+/* =====================================================================
+   IBGE NAMES TAB
+   ===================================================================== */
+const Names = (() => {
+  const PERIODS = ['1930[','[1930,1940[','[1940,1950[','[1950,1960[','[1960,1970[','[1970,1980[','[1980,1990[','[1990,2000[','[2000,2010['];
+  const periodLabels = () => [T().before1930,'1930–39','1940–49','1950–59','1960–69','1970–79','1980–89','1990–99','2000–09'];
+  const SUGS = ['Fernando','Maria','Ana','João','Enzo','Valentina','Gabriel','Alice','Pedro','Helena'];
+  const cache = new Map();
+  let chart, inited = false, pinned = [], live = '', sex = '', results = {}, lastKey = '', reqId = 0, debounce, tourTimer;
+  const colorOf = {};   // color follows the name, never its position
+
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z\s]/g,'').trim().toUpperCase();
+  function assignColor(n){
+    const used = active().filter(x=>x!==n).map(x=>colorOf[x]);
+    if (colorOf[n] && !used.includes(colorOf[n])) return colorOf[n];
+    colorOf[n] = NAME_COLORS.find(x=>!used.includes(x)) || NAME_COLORS[0];
+    return colorOf[n];
+  }
+  function active(){ const s = [...pinned]; if (live && !s.includes(live)) s.push(live); return s; }
+
+  async function fetchName(n){
+    const key = n + '|' + sex;
+    if (cache.has(key)) return cache.get(key);
+    const url = IBGE_API + encodeURIComponent(n.toLowerCase()) + (sex ? '?sexo='+sex : '');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('http');
+    const j = await r.json();
+    let series = null;
+    if (Array.isArray(j) && j.length && j[0].res){
+      const m = Object.fromEntries(j[0].res.map(x=>[x.periodo, x.frequencia]));
+      series = PERIODS.map(p => m[p] || 0);
+    }
+    cache.set(key, series);
+    return series;
+  }
+
+  async function load(){
+    const names = active();
+    const my = ++reqId;
+    document.getElementById('sbox').classList.toggle('loading', names.length>0);
+    try {
+      const out = await Promise.all(names.map(n => fetchName(n).then(s=>[n,s])));
+      if (my !== reqId) return;
+      results = {};
+      const hint = document.getElementById('nmHint'); hint.textContent = '';
+      out.forEach(([n,s]) => {
+        if (s) results[n] = s;
+        else if (n === live) hint.textContent = T().notFound(n);
+      });
+      render();
+    } catch(e){
+      if (my === reqId) toast(T().netErr);
+    } finally {
+      if (my === reqId) document.getElementById('sbox').classList.remove('loading');
+    }
+  }
+
+  function renderPins(){
+    const box = document.getElementById('pins'); box.innerHTML = '';
+    active().filter(n=>results[n]).forEach(n => {
+      const isLive = n === live && !pinned.includes(n);
+      const el = document.createElement('span');
+      el.className = 'pin' + (isLive?' live':''); el.style.setProperty('--c', colorOf[n]);
+      el.innerHTML = `<span class="sw"></span>${n}${isLive?` <span class="tag">${T().live}</span>`:''}<button title="×">×</button>`;
+      el.querySelector('button').onclick = () => {
+        if (isLive){ live=''; document.getElementById('nameInput').value=''; }
+        pinned = pinned.filter(x=>x!==n); delete results[n]; render();
+      };
+      box.appendChild(el);
+    });
+  }
+
+  function renderCards(){
+    const box = document.getElementById('nameCards'), t = T(), labels = periodLabels();
+    box.innerHTML = '';
+    active().filter(n=>results[n]).forEach((n,i) => {
+      const s = results[n], total = s.reduce((a,b)=>a+b,0), pi = s.indexOf(Math.max(...s));
+      const prev = s[7], last = s[8], trend = prev ? (last-prev)/prev*100 : 0;
+      const el = document.createElement('div');
+      el.className = 'card ncard'; el.style.setProperty('--c', colorOf[n]); el.style.animationDelay = (i*80)+'ms';
+      el.innerHTML = `<div class="nm"><span style="width:12px;height:12px;border-radius:50%;background:${colorOf[n]}"></span>${n}</div>
+        <div class="big"><span class="cnt">0</span> <small style="font-size:13px;color:#7A7280;font-weight:600">${t.people}</small></div>
+        <div class="meta">${t.peak}: <b>${labels[pi]}</b> · ${nf(s[pi])}<br>2000–09 <span class="trend ${trend>=0?'up':'down'}">${trend>=0?'▲':'▼'} ${nf(Math.abs(trend),0)}%</span> ${t.trendTxt}</div>`;
+      box.appendChild(el);
+      animateNumber(el.querySelector('.cnt'), total, 0, '', 1400);
+    });
+  }
+
+  function option(){
+    const t = T(), labels = periodLabels(), names = active().filter(n=>results[n]);
+    const single = names.length === 1;
+    const series = [];
+    names.forEach((n, i) => {
+      const c = colorOf[n], s = results[n], pi = s.indexOf(Math.max(...s));
+      series.push({
+        id:'l-'+n, name:n, type:'line', data:s, smooth:.38, symbol:'circle', symbolSize:9, showSymbol:true,
+        lineStyle:{width:3, color:c, shadowColor:c+'66', shadowBlur:10, shadowOffsetY:6, cap:'round'},
+        itemStyle:{color:c, borderColor:'#fff', borderWidth:2},
+        areaStyle: single ? {color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:c+'55'},{offset:1,color:c+'00'}])} : {opacity:0},
+        emphasis:{focus:'series', scale:1.6, lineStyle:{width:4}},
+        endLabel:{show:true, valueAnimation:true, fontFamily:FONT, fontWeight:800, fontSize:12, color:'#fff', backgroundColor:c, padding:[4,9], borderRadius:999,
+                  formatter:p=>`${n} · ${nf(p.value)}`},
+        labelLayout:{moveOverlap:'shiftY'},
+        animationDuration:2200, animationEasing:'cubicOut', animationDelay:i*280,
+        animationDurationUpdate:1000, animationEasingUpdate:'cubicInOut',
+        universalTransition:{enabled:true},
+        z:3
+      });
+      series.push({
+        id:'p-'+n, name:n, type:'effectScatter', data:[[pi, s[pi]]], symbolSize:16, silent:true, tooltip:{show:false},
+        rippleEffect:{brushType:'stroke', scale:3.2, period:3}, itemStyle:{color:c, shadowBlur:12, shadowColor:c},
+        label:{show:true, position:'top', distance:12, formatter:'★ '+t.peak, fontFamily:FONT, fontSize:11, fontWeight:800, color:c},
+        animationDelay:2000 + i*280, z:4
+      });
+    });
+    return {
+      color: names.map(n=>colorOf[n]),
+      legend:{show:names.length>1, top:0, right:10, icon:'circle', itemWidth:10, itemHeight:10, data:names, textStyle:{fontFamily:FONT,fontWeight:700,color:'#494949'}},
+      grid:{left:12, right:120, top:names.length>1?42:30, bottom:12, containLabel:true},
+      tooltip:{...TIP, trigger:'axis', axisPointer:{type:'line', lineStyle:{color:'#5C3D67', width:1.5, type:'dashed'}},
+        formatter:ps=>{
+          ps = ps.filter(p=>p.seriesType==='line').sort((a,b)=>b.value-a.value);
+          if (!ps.length) return '';
+          return `<div style="font-weight:800;color:#5C3D67;margin-bottom:6px">${ps[0].axisValue}</div>` + ps.map(p=>
+            `<div style="display:flex;gap:10px;justify-content:space-between;align-items:center;margin:3px 0"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p.color};margin-right:6px"></span>${p.seriesName}</span><b>${nf(p.value)}</b></div>`).join('');
+        }},
+      xAxis:{type:'category', data:labels, boundaryGap:false, ...AXIS, splitLine:{show:false}, axisLabel:{...AXIS.axisLabel, fontWeight:600}},
+      yAxis:{type:'value', ...AXIS, axisLine:{show:false}, axisLabel:{...AXIS.axisLabel, formatter:v=>v>=1e6?nf(v/1e6,1)+'M':v>=1e3?nf(v/1e3,0)+'k':nf(v)}},
+      series
+    };
+  }
+
+  function render(redraw){
+    renderPins(); renderCards();
+    const names = active().filter(n=>results[n]);
+    document.getElementById('lineEmpty').classList.toggle('show', names.length===0);
+    const key = names.join('|');
+    clearInterval(tourTimer);
+    if (!chart) return;
+    if (!names.length){ chart.clear(); lastKey=''; return; }
+    if (redraw || key !== lastKey){ chart.clear(); chart.setOption(option(), true); }
+    else chart.setOption(option(), {replaceMerge:['series']});
+    lastKey = key;
+  }
+
+  function replay(){
+    const names = active().filter(n=>results[n]);
+    if (!names.length) return;
+    chart.clear(); chart.setOption(option(), true);
+    clearInterval(tourTimer);
+    let i = -1;
+    setTimeout(() => {
+      tourTimer = setInterval(() => {
+        i++;
+        if (i >= PERIODS.length){ clearInterval(tourTimer); chart.dispatchAction({type:'hideTip'}); return; }
+        chart.dispatchAction({type:'showTip', seriesIndex:0, dataIndex:i});
+      }, 420);
+    }, 2300);
+  }
+
+  function setLive(raw){
+    let v = norm(raw);
+    if (v.includes(' ')){ v = v.split(/\s+/)[0]; toast(T().firstOnly); }
+    if (v.length < 2) { live = ''; document.getElementById('nmHint').textContent=''; render(); return; }
+    if (v === live) return;
+    live = v; assignColor(v); load();
+  }
+  function pin(){
+    const input = document.getElementById('nameInput');
+    const v = norm(input.value).split(/\s+/)[0];
+    if (v && v !== live) setLive(v);
+    const n = live;
+    if (!n) return;
+    if (pinned.includes(n)) { input.value=''; live=''; render(); return; }
+    if (pinned.length >= 5) { toast(T().maxPins); return; }
+    const finish = () => { if (!results[n]) return; pinned.push(n); live=''; input.value=''; render(); };
+    if (results[n]) finish(); else fetchName(n).then(s=>{ if (s){ results[n]=s; finish(); } });
+  }
+
+  function ensure(){
+    if (inited) return; inited = true;
+    chart = echarts.init(document.getElementById('line'));
+    const input = document.getElementById('nameInput');
+    input.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(()=>setLive(input.value), 380); });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter'){ clearTimeout(debounce); pin(); } });
+    document.getElementById('pinBtn').onclick = () => { clearTimeout(debounce); pin(); };
+    document.getElementById('replayBtn').onclick = replay;
+    document.querySelectorAll('#sexSeg button').forEach(b => b.onclick = () => {
+      sex = b.dataset.sex; document.querySelectorAll('#sexSeg button').forEach(x=>x.classList.toggle('on', x===b)); load();
+    });
+    const sugBox = document.querySelector('.sugs');
+    SUGS.forEach(s => { const b = document.createElement('button'); b.className='sug'; b.textContent=s;
+      b.onclick = () => { input.value = s; clearTimeout(debounce); setLive(s); input.focus(); }; sugBox.appendChild(b); });
+    input.value = 'Fernando';
+    setLive('Fernando');
+  }
+  function relabel(){ if (inited) { renderPins(); renderCards(); const n = active().filter(n=>results[n]); if (n.length) chart.setOption(option(), {replaceMerge:['series']}); } }
+  function resize(){ chart && chart.resize(); }
+  return {ensure, relabel, resize};
+})();
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+applyI18n();
+if (window.echarts) Alcohol.init();
+else document.querySelector('main').insertAdjacentHTML('afterbegin', '<div class="card err">ECharts could not be loaded (CDN).</div>');
+</script>
+</body>
+</html>
